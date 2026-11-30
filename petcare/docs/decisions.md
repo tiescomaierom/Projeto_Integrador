@@ -60,6 +60,20 @@ Registro das decisões que mudam escopo, arquitetura ou regras de negócio (`AGE
 - **Data:** 2026-11-18 · **Status:** Aceita
 - **Decisão:** `is_active = false` responde `404` nas rotas públicas e bloqueia o login dos usuários da clínica. FKs para `clinics` usam `ON DELETE RESTRICT`. A strategy JWT confere `users.is_active` e `clinics.is_active` a cada requisição, para o bloqueio valer na hora.
 
+## D-011 · Espécies além de cães e gatos (pets gerais de clínicas urbanas)
+- **Data:** 2026-11-25 · **Status:** Aceita
+- **Contexto:** clínicas veterinárias urbanas atendem com frequência pequenos mamíferos, aves e quelônios, não apenas cães e gatos.
+- **Decisão:** `species` (global, mantida só pelo `dev`) passa a incluir, além de `dog` e `cat`: `rabbit` (coelho), `guinea_pig` (porquinho-da-índia), `hamster`, `chinchilla` (chinchila), `gerbil`, `rat` (rato doméstico/twister), `ferret` (furão), `cockatiel` (calopsita), `budgerigar` (periquito-australiano), `lovebird` (agapornis), `canary` (canário) e `tortoise` (jabuti). Cada animal é uma espécie própria (sem "outros" genérico), para que produtos nunca sejam cruzados entre espécies.
+- **Fora do escopo:** animais de produção e de grande porte (bovinos, equinos, caprinos, ovinos, suínos etc.).
+- **Alternativa descartada:** uma espécie genérica "outros", porque permitiria recomendar a um animal um produto/protocolo de outro.
+- **Consequências:** `size_category` só se aplica a cães (nulo para as demais espécies). O catálogo-base terá raças apenas para cães e gatos. Espécies sem protocolo com fonte ficam sem `care_protocols` e o Plano de Cuidados mostra estado vazio. Curadoria em três planilhas (cães, gatos, pets gerais) — cards 16 e 17.
+
+## D-012 · Modelo de dados aprovado e banco MariaDB 11.4 no alwaysdata
+- **Data:** 2026-11-30 · **Status:** Aceita
+- **Contexto:** revisão do modelo do `PLANO-MULTITENANT.md` (13 tabelas, colunas, FKs compostas e índices) antes de escrever o `schema.sql` (card 19). Estava em aberto se o banco do alwaysdata suportava o `CHECK` de papel × `clinic_id`, que no MySQL exige 8.0.16 ou superior.
+- **Decisão:** o banco do projeto (`andrenicolay_projeto`, host `mysql-andrenicolay.alwaysdata.net`) roda **MariaDB 11.4**, que aplica `CHECK` (desde a 10.2) e suporta coluna gerada `STORED` com `UNIQUE` e FKs compostas. O teste do `CHECK` foi feito no próprio banco e a constraint é aplicada. A regra "`dev` ⇒ `clinic_id` nulo; `admin`/`user` ⇒ não nulo" fica **no banco e também no service**. O modelo do plano foi revisado e aprovado pela dupla.
+- **Consequências:** o `schema.sql` (cards 20 a 24) é escrito e testado contra o MariaDB 11.4, usando só recursos compatíveis com MySQL. O Docker Compose continua sem container de banco: a API conecta no alwaysdata, com o driver `mysql2` (compatível com MariaDB). O `AGENTS.md` §2 e §3 passam a citar MariaDB 11.4.
+
 ---
 
 ## Fora do escopo (por enquanto)
@@ -70,6 +84,7 @@ Registro das decisões que mudam escopo, arquitetura ou regras de negócio (`AGE
 - Auditoria (`audit_logs`).
 - Painel de cuidados atrasados para o `admin`.
 - Sincronização do catálogo-base com clínicas existentes e importação do catálogo-base em clínica já criada.
+- Animais de produção e de grande porte (D-011).
 
 ## Pontos em aberto
-- Confirmar a versão do MySQL no alwaysdata: o `CHECK` de papel e `clinic_id` exige 8.0.16 ou superior. Se não houver, a regra fica só no service.
+- Nenhum no momento (a versão do banco foi resolvida na D-012).
