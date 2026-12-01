@@ -41,7 +41,7 @@ Cada etapa corresponde a uma sprint (Trello). Branches no padrão `tipo/card-des
 
 **Tarefas**
 
-- Escrever `schema.sql` (12 tabelas, FKs, índices, `UNIQUE` em `notifications.dedupe_key` e em `users.email`).
+- Escrever `schema.sql` (13 tabelas, FKs compostas por `clinic_id`, índices, `UNIQUE` em `notifications.dedupe_key` e em `users (clinic_scope, email)`). Parte 1 (plataforma, usuários/pets e catálogo: 9 tabelas) no card 20; parte 2 (domínio clínico e índices) no card 21.
 - Escrever `seed.sql` (espécies, raças, estágios, produtos, protocolos, tipos de ração) a partir da planilha.
 - Rodar tudo no DBeaver e exportar o diagrama ER.
 
@@ -57,7 +57,7 @@ Cada etapa corresponde a uma sprint (Trello). Branches no padrão `tipo/card-des
 
 **Tarefas**
 
-- Criar o NestJS com TypeORM e MySQL, e o `ConfigModule` com validação do `.env`.
+- Criar o NestJS com TypeORM e MariaDB 11.4 (driver `mysql2`), e o `ConfigModule` com validação do `.env`.
 - Criar os módulos `species`, `breeds`, `life-stages`, `care-products`, `care-protocols` e `food-types`.
 - Implementar `GET /api/care-guide`, o Swagger em `/api/docs`, o cache em memória do catálogo e os cabeçalhos `Cache-Control`/`ETag`.
 - Criar o Dockerfile da API, o `compose.yaml` com `TZ=America/Sao_Paulo` e o `Api.http`.
