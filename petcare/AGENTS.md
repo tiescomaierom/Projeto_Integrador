@@ -8,6 +8,8 @@
 
 **Tipo de solução:** aplicação web responsiva (SPA + API REST), cliente-servidor em 3 camadas, multi-tenant por clínica (isolamento por `clinic_id`). Não é SaaS comercial: sem cobrança nem planos por enquanto.
 
+**Espécies atendidas:** cães, gatos e pets gerais comuns em clínicas urbanas (pequenos mamíferos, aves e jabuti), conforme a D-011. Animais de produção e de grande porte (bovinos, equinos, caprinos, ovinos, suínos etc.) estão fora do escopo.
+
 ### Perfis de acesso
 
 | Perfil | Acessa |
@@ -40,7 +42,7 @@
 |---|---|
 | Frontend (`frontend/`) | Vue 3 + TypeScript, Vite, Vue Router, Pinia, Chart.js (`vue-chartjs`), date-fns |
 | Backend (`backend/`) | NestJS (TypeScript), TypeORM, JWT + bcrypt, `@nestjs/schedule`, `@nestjs/cache-manager`, `@nestjs/swagger`, `class-validator`, date-fns |
-| Banco | MySQL (alwaysdata, plano gratuito). Esquema em `database/schema.sql`, dados em `database/seed.sql`. `synchronize: false` |
+| Banco | MariaDB 11.4, compatível com MySQL (alwaysdata, plano gratuito; D-012). Esquema em `database/schema.sql`, dados em `database/seed.sql`. `synchronize: false` |
 | Infra | Docker Compose com `api` (porta 8080, `TZ=America/Sao_Paulo`) e `web` (porta 3000, nginx). Sem container de banco |
 | Qualidade | ESLint, Prettier, Jest (regras de data e de plano) |
 
@@ -84,9 +86,9 @@ petcare/
 |---|---|---|
 | Plataforma | `clinics` | id, slug (único), name, description, phone, email, address_line, city, state, is_template, is_active, created_at |
 | Usuários e pets | `users` | id, clinic_id (nulo só para `dev`), name, email, clinic_scope (coluna gerada), password_hash, role (`dev`/`admin`/`user`), must_change_password, password_changed_at, is_active, created_at. E-mail único **por clínica** |
-| | `pets` | id, clinic_id, user_id, species_id, breed_id (opcional), name, sex, birth_date, birth_date_is_estimated, size_category (`small`/`medium`/`large`/`giant`, nulo p/ gatos), neutered, special_need, microchip_code, photo_path, notes |
-| Catálogo (por clínica; `species` é global) | `species` | id, code (`dog`/`cat`), name. Global, mantida só pelo `dev` |
-| | `breeds` | id, clinic_id, species_id, name, size_category |
+| | `pets` | id, clinic_id, user_id, species_id, breed_id (opcional), name, sex, birth_date, birth_date_is_estimated, size_category (`small`/`medium`/`large`/`giant`, só para cães; nulo para as demais espécies), neutered, special_need, microchip_code, photo_path, notes |
+| Catálogo (por clínica; `species` é global) | `species` | id, code, name. Códigos: `dog`, `cat`, `rabbit`, `guinea_pig`, `hamster`, `chinchilla`, `gerbil`, `rat`, `ferret`, `cockatiel`, `budgerigar`, `lovebird`, `canary`, `tortoise` (D-011). Global, mantida só pelo `dev` |
+| | `breeds` | id, clinic_id, species_id, name, size_category. No catálogo-base, só cães e gatos têm raças |
 | | `life_stages` | id, clinic_id, species_id, size_category (nulo = qualquer), name, min_age_months, max_age_months, **source_reference** |
 | | `care_products` | id, clinic_id, type (`vaccine`/`dewormer`/`flea_tick`/`medication`), name, description, notes, is_active |
 | | `care_protocols` | id, clinic_id, product_id, species_id, min_age_days, max_age_days, is_core, series_doses, series_interval_days, booster_interval_days, notes, **source_reference** |
@@ -97,11 +99,11 @@ petcare/
 | Alertas | `notifications` | id, clinic_id, user_id, pet_id, care_record_id (opcional), kind (`upcoming`/`due_today`/`overdue`), title, message, due_on (`DATE`), read_at, **dedupe_key (UNIQUE)** |
 
 - Dados do tutor com `ON DELETE CASCADE` (excluir o tutor remove seus pets e registros). FKs para `clinics` usam `ON DELETE RESTRICT`: clínica é desativada, nunca excluída. Produto do catálogo em uso é desativado (`is_active = false`), nunca removido.
-- Isolamento no banco: `UNIQUE (id, clinic_id)` em `users`, `pets`, `breeds`, `life_stages` e `care_products`, e **FKs compostas** `(x_id, clinic_id)` nas tabelas filhas, para o banco recusar vínculo entre clínicas. `CHECK`: `dev` ⇒ `clinic_id` nulo; `admin`/`user` ⇒ `clinic_id` não nulo (exige MySQL ≥ 8.0.16; validar também no service).
+- Isolamento no banco: `UNIQUE (id, clinic_id)` em `users`, `pets`, `breeds`, `life_stages` e `care_products`, e **FKs compostas** `(x_id, clinic_id)` nas tabelas filhas, para o banco recusar vínculo entre clínicas. `CHECK`: `dev` ⇒ `clinic_id` nulo; `admin`/`user` ⇒ `clinic_id` não nulo (MariaDB 11.4 aplica o CHECK; validar também no service — D-012).
 - Índices: `care_records(pet_id, applied_on)`, `care_records(next_due_on)`, `weight_records(pet_id, weighed_on)`, `notifications(user_id, read_at)`, `users(clinic_id, role)`, `pets(clinic_id, user_id)`, `care_products(clinic_id, type, is_active)`, `care_protocols(clinic_id, species_id, product_id)`, `food_types(clinic_id, species_id)`. Únicos: `clinics(slug)`, `users(clinic_scope, email)` (com `clinic_scope = IFNULL(clinic_id, 0)`, para o `dev` também ter e-mail único) e `care_products(clinic_id, type, name)`.
 - Catálogo é separado dos registros: corrigir um protocolo não reescreve o histórico de ninguém.
 - **Catálogo-base:** a única clínica com `is_template = true` (slug `catalogo-base`) não tem usuários, responde `404` nas rotas públicas e é ignorada pelo job. É mantida pelo `dev` e populada pelo `seed.sql`. `POST /api/dev/clinics` com `cloneBaseCatalog` (padrão `true`) executa o `CatalogCloneService`, que copia `breeds`, `life_stages`, `care_products`, `care_protocols` e `food_types` em **uma transação**, remapeando os IDs. Depois do clone a clínica é independente: não há sincronização nem importação em clínica já existente.
-- `seed.sql` contém só `species` e a clínica-modelo com o catálogo-base (todos os itens com `source_reference`).
+- `seed.sql` contém só `species` e a clínica-modelo com o catálogo-base (todos os itens com `source_reference`). A curadoria vem de três planilhas: cães, gatos e pets gerais.
 
 ## 4. Convenções de código (obrigatórias)
 
@@ -130,7 +132,7 @@ petcare/
 - Status: `not_yet_eligible` (idade < `min_age_days`), `pending` (elegível sem registro), `up_to_date`, `due_soon` (1 a 7 dias), `due_today` (0), `overdue` (passou).
 - Plano de Cuidados (`GET /api/pets/:id/care-plan`, acessível ao `admin` da clínica e ao tutor dono do pet): cruza espécie, idade, porte e histórico com `care_protocols`; ordena atrasados, hoje, em breve, pendentes, em dia (`is_core` antes dos opcionais). Ração por pontuação: +3 estágio de vida, +2 porte (+1 se vale para qualquer), +2 `special_need`; sempre **tipos** de ração, nunca marcas.
 - O plano usa **apenas** `care_protocols`, `life_stages` e `food_types` da clínica do pet (`clinic_id`), sem fallback para outra clínica nem para a clínica-modelo. Sem protocolos para a espécie, a tela mostra estado vazio; sem estágio de vida para a idade do pet, não recomenda ração.
-- Produtos de uma espécie nunca são cruzados com outra (alguns produtos de cães são tóxicos para gatos).
+- Produtos de uma espécie nunca são cruzados com outra (alguns produtos de cães são tóxicos para gatos e para outras espécies).
 
 ### Job diário de alertas
 
