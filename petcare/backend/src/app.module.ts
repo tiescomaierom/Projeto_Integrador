@@ -2,6 +2,10 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { ProdutosModule } from './produtos/produtos.module';
+import { ClinicasModule } from './clinicas/clinicas.module';
+import { TutoresModule } from './tutores/tutores.module';
+import { PetsModule } from './pets/pets.module';
+import { RegistrosModule } from './registros/registros.module';
 
 // Dados do banco: vêm do arquivo .env, entregue pelo Docker
 function lerVariavel(nome: string): string {
@@ -29,6 +33,10 @@ function lerVariavel(nome: string): string {
       }),
     }),
     ProdutosModule,
+    ClinicasModule,
+    TutoresModule,
+    PetsModule,
+    RegistrosModule,
   ],
   controllers: [AppController],
 })

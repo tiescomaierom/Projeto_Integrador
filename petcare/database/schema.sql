@@ -1,10 +1,9 @@
 -- =============================================================================
--- PetCare · database/schema.sql  (parte 1 de 2: plataforma, usuários/pets e catálogo)
+-- PetCare · database/schema.sql  (completo: 13 tabelas)
 --
 -- Banco alvo: MariaDB 11.4 (alwaysdata, D-012). Funciona também no MySQL >= 8.0.16.
 -- Execute em um banco VAZIO. O script não apaga nada (sem DROP).
--- A parte 2 (care_records, weight_records, vet_visits, notifications e índices
--- restantes) entra no card 21.
+-- Cards 20 e 21: plataforma, usuários/pets, catálogo e histórico do pet.
 --
 -- Isolamento entre clínicas no banco:
 --   * toda tabela de tenant tem clinic_id;
@@ -221,4 +220,105 @@ CREATE TABLE pets (
   -- raça da mesma clínica (breed_id nulo não é validado)
   CONSTRAINT fk_pets_breed
     FOREIGN KEY (breed_id, clinic_id) REFERENCES breeds (id, clinic_id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------------------------------
+-- HISTÓRICO DO PET (card 21)
+-- Excluir o tutor apaga seus pets e, em cascata, tudo o que está abaixo.
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE care_records (
+  id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  clinic_id         INT UNSIGNED NOT NULL,
+  pet_id            INT UNSIGNED NOT NULL,
+  product_id        INT UNSIGNED NOT NULL,
+  applied_on        DATE         NOT NULL,                -- aplicação futura é recusada no service (ClockService)
+  dose_number       TINYINT UNSIGNED NOT NULL DEFAULT 1,  -- nº da aplicação na série (não é dose de medicamento)
+  next_due_on       DATE         NULL,                    -- sugerida pelo protocolo ou confirmada pela clínica
+  batch_number      VARCHAR(60)  NULL,
+  veterinarian_name VARCHAR(120) NULL,
+  notes             VARCHAR(500) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_care_records_id_clinic (id, clinic_id),   -- alvo da FK composta de notifications
+  KEY idx_care_records_pet_applied (pet_id, applied_on),
+  KEY idx_care_records_next_due (next_due_on),
+  KEY idx_care_records_pet_clinic (pet_id, clinic_id),
+  KEY idx_care_records_product_clinic (product_id, clinic_id),
+  CONSTRAINT fk_care_records_clinic
+    FOREIGN KEY (clinic_id) REFERENCES clinics (id) ON DELETE RESTRICT,
+  -- pet da mesma clínica; excluir o pet remove seus registros
+  CONSTRAINT fk_care_records_pet
+    FOREIGN KEY (pet_id, clinic_id) REFERENCES pets (id, clinic_id) ON DELETE CASCADE,
+  -- produto da mesma clínica; produto em uso é desativado, nunca removido
+  CONSTRAINT fk_care_records_product
+    FOREIGN KEY (product_id, clinic_id) REFERENCES care_products (id, clinic_id) ON DELETE RESTRICT,
+  CONSTRAINT ck_care_records_dose CHECK (dose_number >= 1),
+  CONSTRAINT ck_care_records_next_due CHECK (next_due_on IS NULL OR next_due_on >= applied_on)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE weight_records (
+  id         INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+  clinic_id  INT UNSIGNED  NOT NULL,
+  pet_id     INT UNSIGNED  NOT NULL,
+  weighed_on DATE          NOT NULL,
+  weight_kg  DECIMAL(5,2)  NOT NULL,
+  notes      VARCHAR(500)  NULL,
+  PRIMARY KEY (id),
+  KEY idx_weight_records_pet_weighed (pet_id, weighed_on),
+  KEY idx_weight_records_pet_clinic (pet_id, clinic_id),
+  CONSTRAINT fk_weight_records_clinic
+    FOREIGN KEY (clinic_id) REFERENCES clinics (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_weight_records_pet
+    FOREIGN KEY (pet_id, clinic_id) REFERENCES pets (id, clinic_id) ON DELETE CASCADE,
+  CONSTRAINT ck_weight_records_range CHECK (weight_kg BETWEEN 0.05 AND 150)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE vet_visits (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  clinic_id  INT UNSIGNED NOT NULL,
+  pet_id     INT UNSIGNED NOT NULL,
+  visited_on DATE         NOT NULL,
+  reason     VARCHAR(200) NOT NULL,
+  notes      VARCHAR(500) NULL,
+  PRIMARY KEY (id),
+  KEY idx_vet_visits_pet_clinic (pet_id, clinic_id),
+  CONSTRAINT fk_vet_visits_clinic
+    FOREIGN KEY (clinic_id) REFERENCES clinics (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_vet_visits_pet
+    FOREIGN KEY (pet_id, clinic_id) REFERENCES pets (id, clinic_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------------------------------
+-- ALERTAS
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE notifications (
+  id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  clinic_id      INT UNSIGNED NOT NULL,
+  user_id        INT UNSIGNED NOT NULL,                  -- só tutores (user) recebem
+  pet_id         INT UNSIGNED NOT NULL,
+  care_record_id INT UNSIGNED NULL,                      -- opcional
+  kind           ENUM('upcoming', 'due_today', 'overdue') NOT NULL,
+  title          VARCHAR(120) NOT NULL,
+  message        VARCHAR(500) NOT NULL,
+  due_on         DATE         NOT NULL,
+  read_at        DATETIME     NULL,
+  created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  dedupe_key     VARCHAR(100) NOT NULL,                  -- petId:productId:dueOn:kind:n (job idempotente)
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_notifications_dedupe_key (dedupe_key),
+  KEY idx_notifications_user_read (user_id, read_at),
+  KEY idx_notifications_user_clinic (user_id, clinic_id),
+  KEY idx_notifications_pet_clinic (pet_id, clinic_id),
+  KEY idx_notifications_record_clinic (care_record_id, clinic_id),
+  CONSTRAINT fk_notifications_clinic
+    FOREIGN KEY (clinic_id) REFERENCES clinics (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_notifications_user
+    FOREIGN KEY (user_id, clinic_id) REFERENCES users (id, clinic_id) ON DELETE CASCADE,
+  CONSTRAINT fk_notifications_pet
+    FOREIGN KEY (pet_id, clinic_id) REFERENCES pets (id, clinic_id) ON DELETE CASCADE,
+  -- CASCADE (e não SET NULL): SET NULL anularia também o clinic_id, que é NOT NULL.
+  -- care_record_id nulo não é validado pela FK, como esperado.
+  CONSTRAINT fk_notifications_care_record
+    FOREIGN KEY (care_record_id, clinic_id) REFERENCES care_records (id, clinic_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
