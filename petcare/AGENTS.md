@@ -60,7 +60,7 @@ A apresentação usa **uma clínica**, criada a partir do catálogo-base. O isol
 |---|---|
 | Frontend (`frontend/`) | Vue 3 + TypeScript, Vite, Vue Router, Pinia, Chart.js (`vue-chartjs`), date-fns |
 | Backend (`backend/`) | NestJS (TypeScript), TypeORM, JWT + bcrypt, `@nestjs/schedule`, `@nestjs/cache-manager`, `@nestjs/swagger`, `class-validator`, date-fns, biblioteca gratuita de PDF |
-| Banco | MariaDB 11.4, compatível com MySQL (alwaysdata, plano gratuito; D-012). Esquema em `database/schema.sql`, dados em `database/seed.sql`. `synchronize: false` |
+| Banco | MariaDB 11.4, compatível com MySQL (alwaysdata, plano gratuito; D-012). Modelo em `backend/src/database/entities/`, alterações versionadas em migrations TypeORM; `database/schema.sql` é um snapshot de referência. `synchronize: false` |
 | Infra | Docker Compose com `api` (porta 8080, `TZ=America/Sao_Paulo`) e `web` (porta 3000, nginx). Sem container de banco |
 | Qualidade | ESLint, Prettier, Jest (regras de data e de plano) |
 
@@ -77,6 +77,7 @@ petcare/
 ├── .github/pull_request_template.md
 ├── backend/src/
 │   ├── main.ts · app.module.ts
+│   ├── database/ (entities/, migrations/, data-source.ts)
 │   ├── common/   (guards, decorators, filters, clock, tenant)
 │   ├── config/   (env, alerts, care-rules)
 │   ├── auth/ · users/ · clinics/ · pets/
@@ -95,6 +96,7 @@ petcare/
 └── .env · .env.example · .gitignore · compose.yaml
 ```
 
+- Alterações de esquema são feitas em entidades e migrations TypeORM. No diretório `backend/`, use `npm.cmd run migration:generate -- src/database/migrations/<nome-em-kebab-case>`, revise a migration e aplique com `npm.cmd run migration:run`. `synchronize` permanece desativado; nunca edite o banco automaticamente ao iniciar a API.
 - Organização **modular por domínio**. Cada módulo do Nest: `*.module.ts`, `*.controller.ts`, `*.service.ts`, `dto/`, `entities/`. Regras de negócio em arquivos `*.rules.ts` (funções puras, sem acesso ao banco) com testes.
 - `common/tenant/` concentra o decorator `@CurrentClinic()` e os guards de isolamento; `clinics/` inclui o `CatalogCloneService`. Rotas do frontend: as da tabela de telas do MVP (§1).
 
