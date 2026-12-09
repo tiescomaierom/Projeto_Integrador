@@ -90,7 +90,7 @@ petcare/
 │   ├── assets/styles/ (tokens.css, base.css)
 │   ├── components/ (ui/, pets/, care/, charts/)
 │   └── composables/ · router/ · services/ · stores/ · types/ · views/
-├── database/ (schema.sql, seed.sql)
+├── database/ (schema.sql de referência, isolation-proof.sql)
 ├── docs/ (ESCOPO-MVP.md, etapas-e-entregaveis.md, decisions.md, navigation-flow.excalidraw, navigation-flow.png, er-diagram.png)
 ├── AGENTS.md · CLAUDE.md (importa `@AGENTS.md` e `@docs/ESCOPO-MVP.md`) · README.md
 └── .env · .env.example · .gitignore · compose.yaml
@@ -123,8 +123,8 @@ petcare/
 - Isolamento no banco: `UNIQUE (id, clinic_id)` em `users`, `pets`, `breeds`, `life_stages`, `care_products` e `vet_visits`, e **FKs compostas** `(x_id, clinic_id)` nas tabelas filhas, para o banco recusar vínculo entre clínicas. `CHECK`: `dev` ⇒ `clinic_id` nulo; `admin`/`user` ⇒ `clinic_id` não nulo (MariaDB 11.4 aplica o CHECK; validar também no service — D-012). Da mesma forma, `user` ⇒ `cpf` não nulo (D-014).
 - Índices: `care_records(pet_id, applied_on)`, `care_records(next_due_on)`, `weight_records(pet_id, weighed_on)`, `notifications(user_id, read_at)`, `users(clinic_id, role)`, `pets(clinic_id, user_id)`, `care_products(clinic_id, type, is_active)`, `care_protocols(clinic_id, species_id, product_id)`, `food_types(clinic_id, species_id)`. Únicos: `clinics(slug)`, `users(clinic_scope, email)` (com `clinic_scope = IFNULL(clinic_id, 0)`, para o `dev` também ter e-mail único), `users(clinic_scope, cpf)` e `care_products(clinic_id, type, name)`.
 - Catálogo é separado dos registros: corrigir um protocolo não reescreve o histórico de ninguém.
-- **Catálogo-base:** a única clínica com `is_template = true` (slug `catalogo-base`) não tem usuários, responde `404` na rota pública e é ignorada pelo job. É mantida pelo `dev` e populada pelo `seed.sql`. `POST /api/dev/clinics` com `cloneBaseCatalog` (padrão `true`) executa o `CatalogCloneService`, que copia `breeds`, `life_stages`, `care_products`, `care_protocols` e `food_types` em **uma transação**, remapeando os IDs. Depois do clone a clínica é independente: não há sincronização nem importação em clínica já existente.
-- `seed.sql` contém só `species` e a clínica-modelo com o catálogo-base (todos os itens com `source_reference`). A curadoria vem de três planilhas: cães, gatos e pets gerais.
+- **Catálogo-base:** a única clínica com `is_template = true` (slug `catalogo-base`) não tem usuários, responde `404` na rota pública e é ignorada pelo job. É mantida pelo `dev`. Migrations TypeORM populam as espécies e a clínica-modelo. Raças e estágios só entram com a planilha consolidada e `source_reference` verificável. `POST /api/dev/clinics` com `cloneBaseCatalog` (padrão `true`) executa o `CatalogCloneService`, que copia `breeds`, `life_stages`, `care_products`, `care_protocols` e `food_types` em **uma transação**, remapeando os IDs. Depois do clone a clínica é independente: não há sincronização nem importação em clínica já existente.
+- A migration `seed-base-species-and-clinic` contém as 14 espécies documentadas e a clínica-modelo, sem criar usuários. Raças e estágios de vida permanecem pendentes até a planilha consolidada do Card 18 estar disponível; não inventar dados nem `source_reference`.
 
 ## 4. Convenções de código (obrigatórias)
 
