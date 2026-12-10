@@ -84,6 +84,6 @@ npm.cmd run migration:revert
 
 O banco precisa existir e estar selecionado nas variáveis de conexão; as migrations criam e atualizam as tabelas, sem exigir execução manual do `schema.sql` no DBeaver. Se ele já tiver tabelas criadas manualmente e ainda não tiver histórico TypeORM, não aplique a migration inicial antes de preparar uma baseline/atualização para esse estado.
 
-O seed inicial não cria usuários, raças nem estágios de vida. Raças e estágios dependem da planilha consolidada do Card 18; não adicione estágios sem `source_reference`.
+As migrations de seed carregam as 14 espécies e a clínica-modelo, além do catálogo curado a partir das planilhas dos Cards 18 e 23. Somente linhas aprovadas (`status = ok`) são importadas; registros pendentes são ignorados. Produtos mantêm `source_reference` opcional para compatibilidade com cadastros manuais, e o seed preenche a referência em todos os produtos importados. O alimento canino genérico para adultos é associado aos quatro estágios adultos por porte.
 
 **Atenção:** reverter a migration inicial remove as 14 tabelas. Confira sempre a migration e o banco selecionado antes de aplicar ou reverter.

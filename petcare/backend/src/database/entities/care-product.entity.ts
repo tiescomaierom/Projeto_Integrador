@@ -1,11 +1,4 @@
-import {
-  Column,
-  Entity,
-  Index,
-  JoinColumn,
-  ManyToOne,
-  PrimaryGeneratedColumn,
-} from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { Clinic } from './clinic.entity';
 
 @Entity('care_products')
@@ -35,6 +28,9 @@ export class CareProduct {
 
   @Column({ type: 'varchar', length: 500, nullable: true })
   description!: string | null;
+
+  @Column({ name: 'source_reference', type: 'varchar', length: 500, nullable: true })
+  sourceReference!: string | null;
 
   @Column({ type: 'varchar', length: 500, nullable: true })
   notes!: string | null;
