@@ -10,12 +10,13 @@ import {
   breedSeeds,
   careProductSeeds,
   careProtocolSeeds,
+  dogAdultSizeCategories,
   foodTypeSeeds,
   lifeStageSeeds,
+  requireDogAdultSizeStages,
 } from '../seeds/catalog-base-data';
 
 const catalogClinicSlug = 'catalogo-base';
-const dogAdultSizeCategories = ['small', 'medium', 'large', 'giant'] as const;
 
 const nullableValue = <T>(value: T | null): T | ReturnType<typeof IsNull> => {
   return value === null ? IsNull() : value;
@@ -32,21 +33,6 @@ const assertSeedMatches = <T extends object>(
       throw new Error(`Catalog seed conflict for ${label}: "${String(field)}" differs`);
     }
   }
-};
-
-export const requireDogAdultSizeStages = <
-  T extends { sizeCategory: (typeof dogAdultSizeCategories)[number] | null },
->(
-  stages: T[],
-): T[] => {
-  const foundSizes = new Set(stages.map(({ sizeCategory }) => sizeCategory));
-  if (
-    stages.length !== dogAdultSizeCategories.length ||
-    dogAdultSizeCategories.some((size) => !foundSizes.has(size))
-  ) {
-    throw new Error('The generic adult dog food entry requires all four adult size stages');
-  }
-  return stages;
 };
 
 export class SeedCatalogBase1796770002000 implements MigrationInterface {

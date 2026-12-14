@@ -1,167 +1,211 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import { RouterLink } from 'vue-router';
-import CarePlanList from '@/components/care/CarePlanList.vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import CarePlanPanel from '@/components/care/CarePlanPanel.vue';
+import UpcomingCareList from '@/components/care/UpcomingCareList.vue';
 import WeightChart from '@/components/charts/WeightChart.vue';
 import PetTimeline from '@/components/pets/PetTimeline.vue';
-import { formatDate } from '@/services/format';
-import { fetchTutorDashboard } from '@/services/tutor-mock';
-import type { TutorDashboard } from '@/types/pet';
+import AppShell from '@/components/ui/AppShell.vue';
+import { SEX_LABELS, SIZE_LABELS, formatAge, formatDate } from '@/services/format';
+import {
+  fetchCarePlan,
+  fetchNotifications,
+  fetchPets,
+  fetchTimeline,
+  fetchUpcomingCare,
+  fetchWeights,
+  markNotificationAsRead,
+} from '@/services/petcare-api';
+import { useAuthStore } from '@/stores/auth';
+import type {
+  CarePlan,
+  NotificationItem,
+  Pet,
+  TimelineEntry,
+  UpcomingCareItem,
+  WeightPoint,
+} from '@/types/api';
 
 const tabs = [
-  { id: 'timeline', label: 'Linha do tempo' },
+  { id: 'timeline', label: 'Histórico' },
   { id: 'weight', label: 'Peso' },
   { id: 'plan', label: 'Plano de cuidados' },
+  { id: 'care', label: 'Próximos cuidados' },
 ] as const;
 
-const dashboard = ref<TutorDashboard | null>(null);
-const hasError = ref(false);
+const auth = useAuthStore();
+
+const pets = ref<Pet[]>([]);
+const notifications = ref<NotificationItem[]>([]);
+const state = ref<'loading' | 'ready' | 'error'>('loading');
 const selectedPetId = ref<number | null>(null);
 const activeTab = ref<(typeof tabs)[number]['id']>('timeline');
 
-const selectedPet = computed(() =>
-  dashboard.value?.pets.find((pet) => pet.id === selectedPetId.value),
-);
+// Dados do pet selecionado (carregados ao trocar de pet)
+const timeline = ref<TimelineEntry[]>([]);
+const weights = ref<WeightPoint[]>([]);
+const upcomingCare = ref<UpcomingCareItem[]>([]);
+const carePlan = ref<CarePlan | null>(null);
+const petState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle');
+
+const selectedPet = computed(() => pets.value.find((pet) => pet.id === selectedPetId.value));
+const unreadNotifications = computed(() => notifications.value.filter((item) => !item.read));
+
+const describePet = (pet: Pet): string =>
+  [
+    pet.species.name,
+    pet.breed?.name ?? 'Sem raça definida',
+    SEX_LABELS[pet.sex],
+    pet.sizeCategory ? SIZE_LABELS[pet.sizeCategory] : null,
+  ]
+    .filter(Boolean)
+    .join(' • ');
 
 const loadDashboard = async () => {
-  hasError.value = false;
+  state.value = 'loading';
   try {
-    dashboard.value = await fetchTutorDashboard();
-    selectedPetId.value = dashboard.value.pets[0]?.id ?? null;
+    const [petList, notificationList] = await Promise.all([fetchPets(), fetchNotifications()]);
+    pets.value = petList;
+    notifications.value = notificationList;
+    selectedPetId.value = petList[0]?.id ?? null;
+    state.value = 'ready';
   } catch {
-    hasError.value = true;
+    state.value = 'error';
   }
 };
+
+const loadPetData = async (petId: number) => {
+  petState.value = 'loading';
+  try {
+    [timeline.value, weights.value, upcomingCare.value, carePlan.value] = await Promise.all([
+      fetchTimeline(petId),
+      fetchWeights(petId),
+      fetchUpcomingCare(petId),
+      fetchCarePlan(petId),
+    ]);
+    petState.value = 'ready';
+  } catch {
+    petState.value = 'error';
+  }
+};
+
+const handleMarkAsRead = async (notification: NotificationItem) => {
+  try {
+    const updated = await markNotificationAsRead(notification.id);
+    notifications.value = notifications.value.map((item) =>
+      item.id === updated.id ? updated : item,
+    );
+  } catch {
+    // Sem impacto no restante do painel; a notificação continua visível
+  }
+};
+
+watch(selectedPetId, (petId) => {
+  if (petId) {
+    void loadPetData(petId);
+  }
+});
 
 onMounted(loadDashboard);
 </script>
 
 <template>
-  <div class="dashboard">
-    <header class="dashboard__header">
-      <div class="dashboard__container dashboard__bar">
-        <div>
-          <p class="dashboard__brand">🐾 PetCare • Demonstração</p>
-          <h1 class="dashboard__greeting">Olá{{ dashboard ? `, ${dashboard.tutorName}` : '' }}</h1>
-        </div>
-        <RouterLink class="dashboard__exit" to="/clinica-demo/login">Sair</RouterLink>
-      </div>
-    </header>
+  <AppShell :title="`Olá, ${auth.user?.name ?? ''}`" subtitle="Saúde e histórico dos seus pets">
+    <div v-if="state === 'error'" class="card" role="alert">
+      <p>⚠️ Não foi possível carregar o painel.</p>
+      <button class="button button--primary" type="button" @click="loadDashboard">
+        Tentar novamente
+      </button>
+    </div>
+    <p v-else-if="state === 'loading'" class="card" role="status">Carregando seus pets…</p>
+    <p v-else-if="pets.length === 0" class="card">
+      🐾 Nenhum pet cadastrado ainda. A clínica cadastra os pets no atendimento.
+    </p>
 
-    <main class="dashboard__container dashboard__content">
-      <div v-if="hasError" class="card" role="alert">
-        <p>⚠️ Não foi possível carregar o painel.</p>
-        <button class="button button--primary" type="button" @click="loadDashboard">
-          Tentar novamente
-        </button>
-      </div>
-      <p v-else-if="!dashboard" class="card" role="status">Carregando seus pets…</p>
-      <p v-else-if="!selectedPet" class="card">Nenhum pet cadastrado pela clínica ainda.</p>
-
-      <template v-else>
-        <section v-if="dashboard.notifications.length" class="dashboard__alerts">
-          <h2 class="dashboard__alerts-title">🔔 Lembretes</h2>
-          <ul class="dashboard__alerts-list">
-            <li
-              v-for="notification in dashboard.notifications"
-              :key="notification.id"
-              class="dashboard__alert"
-            >
-              {{ notification.message }}
-            </li>
-          </ul>
-        </section>
-
-        <nav class="dashboard__pets" aria-label="Selecionar pet">
-          <button
-            v-for="pet in dashboard.pets"
-            :key="pet.id"
-            type="button"
-            class="dashboard__pet"
-            :class="{ 'dashboard__pet--active': pet.id === selectedPetId }"
-            :aria-pressed="pet.id === selectedPetId"
-            @click="selectedPetId = pet.id"
+    <template v-else>
+      <section v-if="unreadNotifications.length" class="dashboard__alerts">
+        <h2 class="dashboard__alerts-title">🔔 Lembretes</h2>
+        <ul class="dashboard__alerts-list">
+          <li
+            v-for="notification in unreadNotifications"
+            :key="notification.id"
+            class="dashboard__alert"
           >
-            <strong>{{ pet.name }}</strong>
-            <span>{{ pet.summary }}</span>
-          </button>
-        </nav>
-
-        <section class="card">
-          <h2>{{ selectedPet.name }}</h2>
-          <p class="dashboard__birth">
-            Nascimento: {{ formatDate(selectedPet.birthDate) }} • 🔒 Somente leitura
-          </p>
-
-          <div class="dashboard__tabs">
+            <div>
+              <strong>{{ notification.title }}</strong>
+              <p>{{ notification.message }}</p>
+            </div>
             <button
-              v-for="tab in tabs"
-              :key="tab.id"
+              class="button button--secondary button--small"
               type="button"
-              class="dashboard__tab"
-              :class="{ 'dashboard__tab--active': activeTab === tab.id }"
-              :aria-pressed="activeTab === tab.id"
-              @click="activeTab = tab.id"
+              @click="handleMarkAsRead(notification)"
             >
-              {{ tab.label }}
+              ✓ Lida
             </button>
-          </div>
+          </li>
+        </ul>
+      </section>
 
-          <PetTimeline v-if="activeTab === 'timeline'" :entries="selectedPet.timeline" />
+      <nav class="dashboard__pets" aria-label="Selecionar pet">
+        <button
+          v-for="pet in pets"
+          :key="pet.id"
+          type="button"
+          class="dashboard__pet"
+          :class="{ 'dashboard__pet--active': pet.id === selectedPetId }"
+          :aria-pressed="pet.id === selectedPetId"
+          @click="selectedPetId = pet.id"
+        >
+          <strong>{{ pet.name }}</strong>
+          <span>{{ describePet(pet) }}</span>
+        </button>
+      </nav>
+
+      <section v-if="selectedPet" class="card">
+        <h2>{{ selectedPet.name }}</h2>
+        <p class="muted">
+          Nascimento: {{ formatDate(selectedPet.birthDate) }}
+          {{ selectedPet.birthDateIsEstimated ? '(estimada)' : '' }} •
+          {{ formatAge(selectedPet.ageMonths) }} • 🔒 Somente leitura
+        </p>
+
+        <div class="dashboard__tabs" role="tablist">
+          <button
+            v-for="tab in tabs"
+            :key="tab.id"
+            type="button"
+            role="tab"
+            class="dashboard__tab"
+            :class="{ 'dashboard__tab--active': activeTab === tab.id }"
+            :aria-selected="activeTab === tab.id"
+            @click="activeTab = tab.id"
+          >
+            {{ tab.label }}
+          </button>
+        </div>
+
+        <p v-if="petState === 'loading'" role="status">Carregando dados do pet…</p>
+        <div v-else-if="petState === 'error'" role="alert">
+          <p>⚠️ Não foi possível carregar os dados deste pet.</p>
+          <button class="button button--primary" type="button" @click="loadPetData(selectedPet.id)">
+            Tentar novamente
+          </button>
+        </div>
+        <template v-else>
+          <PetTimeline v-if="activeTab === 'timeline'" :entries="timeline" />
           <WeightChart
             v-else-if="activeTab === 'weight'"
             :key="selectedPet.id"
-            :records="selectedPet.weights"
+            :records="weights"
           />
-          <CarePlanList v-else :items="selectedPet.carePlan" />
-        </section>
-      </template>
-    </main>
-  </div>
+          <CarePlanPanel v-else-if="activeTab === 'plan' && carePlan" :plan="carePlan" />
+          <UpcomingCareList v-else :items="upcomingCare" />
+        </template>
+      </section>
+    </template>
+  </AppShell>
 </template>
 
 <style scoped>
-.dashboard__container {
-  width: min(100%, 56rem);
-  margin: 0 auto;
-  padding: 0 var(--space-4);
-}
-
-.dashboard__header {
-  padding: var(--space-6) 0;
-  border-bottom: 4px solid var(--color-yellow-500);
-  background: var(--gradient-brand);
-  color: var(--color-surface);
-}
-
-.dashboard__bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.dashboard__brand {
-  color: var(--color-yellow-300);
-  font-size: var(--font-size-sm);
-  font-weight: 800;
-}
-
-.dashboard__greeting {
-  font-size: var(--font-size-xl);
-}
-
-.dashboard__exit {
-  color: var(--color-surface);
-  font-weight: 800;
-}
-
-.dashboard__content {
-  display: grid;
-  gap: var(--space-4);
-  padding-top: var(--space-6);
-  padding-bottom: var(--space-8);
-}
-
 .dashboard__alerts {
   padding: var(--space-4);
   border: 2px solid var(--color-yellow-500);
@@ -180,6 +224,10 @@ onMounted(loadDashboard);
 }
 
 .dashboard__alert {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
   margin-top: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
@@ -206,14 +254,9 @@ onMounted(loadDashboard);
   background: var(--color-purple-100);
 }
 
-.dashboard__birth {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
 .dashboard__tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: var(--space-1);
   margin: var(--space-4) 0;
   padding: var(--space-1);
@@ -236,6 +279,10 @@ onMounted(loadDashboard);
 }
 
 @media (min-width: 40rem) {
+  .dashboard__tabs {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
   .dashboard__pets {
     grid-template-columns: repeat(2, 1fr);
   }

@@ -25,6 +25,8 @@ const bootstrap = async (): Promise<void> => {
     .setTitle('API do PetCare')
     .setDescription('Rotas da API do PetCare')
     .setVersion('1.0')
+    // Botão "Authorize" para colar o token do POST /api/auth/login
+    .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('api/docs', app, document);

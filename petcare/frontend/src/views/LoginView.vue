@@ -1,21 +1,44 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { findClinicBySlug } from '@/services/clinic-mock';
+import { homeFor } from '@/router';
+import { getErrorMessage, getErrorStatus } from '@/services/api-client';
+import { fetchPublicClinic } from '@/services/petcare-api';
+import { useAuthStore } from '@/stores/auth';
+import type { PublicClinic } from '@/types/api';
 import NotFoundView from '@/views/NotFoundView.vue';
 
 const route = useRoute();
 const router = useRouter();
-const clinic = computed(() => findClinicBySlug(String(route.params.clinicSlug)));
+const auth = useAuthStore();
+
+const clinic = ref<PublicClinic | null>(null);
+const clinicState = ref<'loading' | 'ready' | 'not-found' | 'error'>('loading');
 
 const identifier = ref('');
 const password = ref('');
 const errorMessage = ref('');
+const isSubmitting = ref(false);
+
+const loadClinic = async () => {
+  clinicState.value = 'loading';
+  const slug = String(route.params.clinicSlug);
+  try {
+    clinic.value = await fetchPublicClinic(slug);
+    auth.rememberSlug(slug);
+    clinicState.value = 'ready';
+  } catch (error) {
+    clinicState.value = getErrorStatus(error) === 404 ? 'not-found' : 'error';
+  }
+};
 
 const isEmailOrCpf = (value: string): boolean =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || /^\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/.test(value);
 
-const handleSubmit = () => {
+const handleSubmit = async () => {
+  if (!clinic.value) {
+    return;
+  }
   if (!isEmailOrCpf(identifier.value.trim())) {
     errorMessage.value = 'Informe um e-mail ou um CPF válido.';
     return;
@@ -25,45 +48,76 @@ const handleSubmit = () => {
     return;
   }
   errorMessage.value = '';
-  // Visual only: real authentication comes in sprint 5
-  router.push({ name: 'tutor-dashboard' });
+  isSubmitting.value = true;
+  try {
+    await auth.login(clinic.value.slug, identifier.value.trim(), password.value);
+    password.value = '';
+    await router.push(homeFor(auth.user!));
+  } catch (error) {
+    errorMessage.value =
+      getErrorStatus(error) === 429
+        ? 'Muitas tentativas. Aguarde um minuto e tente de novo.'
+        : getErrorMessage(error, 'E-mail, CPF ou senha incorretos.');
+  } finally {
+    isSubmitting.value = false;
+  }
 };
+
+onMounted(loadClinic);
+watch(() => route.params.clinicSlug, loadClinic);
 </script>
 
 <template>
-  <NotFoundView v-if="!clinic" />
+  <NotFoundView v-if="clinicState === 'not-found'" />
   <main v-else class="login">
     <section class="login__card">
       <header class="login__header">
         <span class="login__logo" aria-hidden="true">🐾</span>
         <p class="login__eyebrow">Acesso restrito</p>
-        <h1 class="login__title">{{ clinic.name }}</h1>
+        <h1 class="login__title">
+          {{ clinicState === 'ready' && clinic ? clinic.name : 'Carregando clínica…' }}
+        </h1>
       </header>
 
-      <form class="login__form" novalidate @submit.prevent="handleSubmit">
-        <label class="login__field">
+      <div v-if="clinicState === 'error'" class="login__form">
+        <p class="notice notice--error" role="alert">
+          ⚠️ Não foi possível falar com o servidor. Verifique se a API está no ar.
+        </p>
+        <button class="button button--primary" type="button" @click="loadClinic">
+          Tentar novamente
+        </button>
+      </div>
+
+      <form v-else class="login__form" novalidate @submit.prevent="handleSubmit">
+        <label class="form-field">
           <span>E-mail ou CPF</span>
           <input
             v-model="identifier"
-            class="login__input"
+            class="form-field__input"
             autocomplete="username"
             placeholder="tutor@email.com ou 000.000.000-00"
           />
         </label>
-        <label class="login__field">
+        <label class="form-field">
           <span>Senha</span>
           <input
             v-model="password"
-            class="login__input"
+            class="form-field__input"
             type="password"
             autocomplete="current-password"
             placeholder="Mínimo de 8 caracteres"
           />
         </label>
 
-        <p v-if="errorMessage" class="login__error" role="alert">⚠️ {{ errorMessage }}</p>
+        <p v-if="errorMessage" class="notice notice--error" role="alert">⚠️ {{ errorMessage }}</p>
 
-        <button class="button button--primary" type="submit">Entrar no painel →</button>
+        <button
+          class="button button--primary"
+          type="submit"
+          :disabled="isSubmitting || clinicState !== 'ready'"
+        >
+          {{ isSubmitting ? 'Entrando…' : 'Entrar →' }}
+        </button>
 
         <p class="login__hint">
           Primeiro acesso? Use a senha provisória fornecida pela recepção.<br />
@@ -123,24 +177,6 @@ const handleSubmit = () => {
   display: grid;
   gap: var(--space-4);
   padding: var(--space-6);
-}
-
-.login__field {
-  display: grid;
-  gap: var(--space-1);
-  font-weight: 700;
-}
-
-.login__input {
-  min-height: 2.75rem;
-  padding: var(--space-2) var(--space-3);
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-sm);
-}
-
-.login__error {
-  color: var(--color-danger);
-  font-weight: 700;
 }
 
 .login__hint {

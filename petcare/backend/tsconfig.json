@@ -13,6 +13,6 @@
     "rootDir": "./src",
     "skipLibCheck": true,
     "strict": true,
-    "types": ["node", "jest"]
+    "types": ["node", "jest", "multer"]
   }
 }
