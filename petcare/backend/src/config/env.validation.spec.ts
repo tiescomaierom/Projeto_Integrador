@@ -7,6 +7,7 @@ const validEnv = {
   DB_NAME: 'petcare_test',
   DB_USER: 'test_user',
   DB_PASSWORD: 'test-password-value',
+  JWT_SECRET: 'test-jwt-secret-with-at-least-32-characters',
 };
 
 const getErrorMessage = (config: Record<string, unknown>): string => {
@@ -51,5 +52,21 @@ describe('validateEnv', () => {
     expect(message).not.toContain(validEnv.DB_PASSWORD);
     expect(message).not.toContain(validEnv.DB_USER);
     expect(message).not.toContain('abc');
+  });
+});
+
+describe('validateEnv JWT settings', () => {
+  it('defaults JWT_EXPIRES_IN to 1h', () => {
+    expect(validateEnv(validEnv).JWT_EXPIRES_IN).toBe('1h');
+  });
+
+  it('rejects a short JWT_SECRET', () => {
+    expect(getErrorMessage({ ...validEnv, JWT_SECRET: 'short' })).toContain('JWT_SECRET');
+  });
+
+  it('rejects an invalid JWT_EXPIRES_IN', () => {
+    expect(getErrorMessage({ ...validEnv, JWT_EXPIRES_IN: 'one hour' })).toContain(
+      'JWT_EXPIRES_IN',
+    );
   });
 });

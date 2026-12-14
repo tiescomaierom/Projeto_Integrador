@@ -1360,3 +1360,21 @@ export const foodTypeSeeds: FoodTypeSeed[] = [
     sourceReference: 'LafeberVet – ficha de canário',
   },
 ];
+
+// Fica aqui (e não na migration) porque o TypeORM trata toda exportação de uma migration como classe
+export const dogAdultSizeCategories = ['small', 'medium', 'large', 'giant'] as const;
+
+export const requireDogAdultSizeStages = <
+  T extends { sizeCategory: (typeof dogAdultSizeCategories)[number] | null },
+>(
+  stages: T[],
+): T[] => {
+  const foundSizes = new Set(stages.map(({ sizeCategory }) => sizeCategory));
+  if (
+    stages.length !== dogAdultSizeCategories.length ||
+    dogAdultSizeCategories.some((size) => !foundSizes.has(size))
+  ) {
+    throw new Error('The generic adult dog food entry requires all four adult size stages');
+  }
+  return stages;
+};

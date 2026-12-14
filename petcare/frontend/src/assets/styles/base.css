@@ -21,7 +21,9 @@ p {
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
 }
 
@@ -53,4 +55,124 @@ button {
 .button--primary {
   background: var(--gradient-cta);
   color: var(--color-purple-900);
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.button--secondary {
+  border: 2px solid var(--color-purple-500);
+  background: var(--color-surface);
+  color: var(--color-purple-700);
+}
+
+.button--small {
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+/* Campos de formulário compartilhados pelas telas */
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.form__grid {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+.form-field {
+  display: grid;
+  gap: var(--space-1);
+  font-weight: 700;
+}
+
+.form-field__hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+}
+
+.form-field__input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 400;
+}
+
+.form-check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-weight: 700;
+}
+
+.form-check input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* Avisos: sempre com ícone e texto, nunca só cor */
+.notice {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-purple-100);
+}
+
+.notice--error {
+  background: var(--status-overdue-bg);
+  color: var(--status-overdue-text);
+  font-weight: 700;
+}
+
+.notice--success {
+  background: var(--status-up-to-date-bg);
+  color: var(--status-up-to-date-text);
+}
+
+.notice--warning {
+  border: 2px solid var(--color-yellow-500);
+  background: var(--color-yellow-100);
+}
+
+.secret {
+  display: inline-block;
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-family: ui-monospace, monospace;
+  font-size: var(--font-size-lg);
+  letter-spacing: 0.08em;
+}
+
+.section-title {
+  margin-bottom: var(--space-3);
+  font-size: var(--font-size-lg);
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+@media (min-width: 40rem) {
+  .form__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }

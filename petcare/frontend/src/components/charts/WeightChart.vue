@@ -10,11 +10,11 @@ import {
 import { computed } from 'vue';
 import { Line } from 'vue-chartjs';
 import { formatDate, formatWeight } from '@/services/format';
-import type { WeightRecord } from '@/types/pet';
+import type { WeightPoint } from '@/types/api';
 
 ChartJS.register(CategoryScale, LinearScale, LineElement, PointElement, Tooltip);
 
-const props = defineProps<{ records: WeightRecord[] }>();
+const props = defineProps<{ records: WeightPoint[] }>();
 
 // Canvas cannot read CSS variables directly
 const readToken = (name: string): string =>
