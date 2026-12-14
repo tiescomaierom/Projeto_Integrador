@@ -43,14 +43,15 @@ Escopo do MVP em `ESCOPO-MVP.md`. Cada etapa corresponde a uma sprint (Trello). 
 
 - Escrever `schema.sql` (13 tabelas, FKs compostas por `clinic_id`, índices, `UNIQUE` em `notifications.dedupe_key` e em `users (clinic_scope, email)`). Parte 1 (plataforma, usuários/pets e catálogo: 9 tabelas) no card 20; parte 2 (domínio clínico e índices) no card 21.
 - Ajustar o esquema ao MVP no card 25: colunas novas em `users`, `clinics`, `vet_visits` e `notifications`, e a tabela `visit_attachments` (14 tabelas).
-- Escrever `seed.sql` (espécies, raças, estágios, produtos, protocolos, tipos de ração) a partir da planilha.
-- Rodar tudo no DBeaver e exportar o diagrama ER.
+- Criar seed TypeORM para as 14 espécies documentadas e a clínica-modelo `catalogo-base`, sem usuários.
+- Completar raças e estágios de vida em migration TypeORM quando a planilha consolidada do Card 18 estiver disponível; cada estágio deve ter `source_reference`.
+- Aplicar as migrations TypeORM pelo terminal do VS Code e exportar o diagrama ER.
 
 **Entregáveis**
 
-- `database/schema.sql` e `database/seed.sql`.
+- Migration inicial TypeORM, seed-base TypeORM e `database/schema.sql` como snapshot de referência.
 - `docs/er-diagram.png`.
-- Banco recriável do zero com os dois scripts.
+- Banco recriável do zero por migrations TypeORM.
 
 **Branches:** `feature/9-database-schema`, `feature/10-catalog-seed`
 

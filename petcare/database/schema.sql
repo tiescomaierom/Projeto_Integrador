@@ -10,8 +10,9 @@
 --   * toda tabela de tenant tem clinic_id;
 --   * UNIQUE (id, clinic_id) nas tabelas "pai" e FKs compostas (x_id, clinic_id)
 --     nas tabelas "filha": o banco recusa vínculos entre clínicas diferentes.
--- Regras de conteúdo: nenhuma coluna de dose; source_reference é obrigatório
--- e não pode ser vazio em life_stages, care_protocols e food_types. dose_number
+-- Regras de conteúdo: nenhuma coluna de dose de medicamento; source_reference é
+-- obrigatório em life_stages, care_protocols e food_types, e opcional em
+-- care_products. dose_number
 -- em care_records identifica a aplicação da série, não uma quantidade de medicamento.
 -- =============================================================================
 
@@ -147,6 +148,7 @@ CREATE TABLE care_products (
   type        ENUM('vaccine', 'dewormer', 'flea_tick', 'medication') NOT NULL,
   name        VARCHAR(120) NOT NULL,
   description VARCHAR(500) NULL,
+  source_reference VARCHAR(500) NULL,
   notes       VARCHAR(500) NULL,
   is_active   TINYINT(1)   NOT NULL DEFAULT 1,        -- em uso é desativado, nunca removido
   PRIMARY KEY (id),

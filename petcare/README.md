@@ -59,7 +59,7 @@ Conforme diretrizes do projeto, ferramentas de IA (Claude Code / Claude Chat) s�
 
 ## Alterações do banco com TypeORM
 
-O modelo das tabelas fica em `backend/src/database/entities/` e cada mudança de esquema deve ser versionada em uma migration TypeORM. A configuração mantém `synchronize: false`; iniciar a API não altera o banco. O próprio banco MariaDB precisa existir; a migration inicial cria as tabelas em um banco vazio.
+O modelo das tabelas fica em `backend/src/database/entities/` e cada mudança de esquema ou seed deve ser versionada em uma migration TypeORM. A configuração mantém `synchronize: false`; iniciar a API não altera o banco. O próprio banco MariaDB precisa existir; as migrations iniciais criam as tabelas e carregam as espécies e a clínica-modelo em um banco vazio.
 
 Com o banco MariaDB já criado e as variáveis de conexão disponíveis no `.env`, use o terminal integrado do VS Code:
 
@@ -83,6 +83,8 @@ npm.cmd run migration:revert
 ```
 
 O banco precisa existir e estar selecionado nas variáveis de conexão; as migrations criam e atualizam as tabelas, sem exigir execução manual do `schema.sql` no DBeaver. Se ele já tiver tabelas criadas manualmente e ainda não tiver histórico TypeORM, não aplique a migration inicial antes de preparar uma baseline/atualização para esse estado.
+
+As migrations de seed carregam as 14 espécies e a clínica-modelo, além do catálogo curado a partir das planilhas dos Cards 18 e 23. Somente linhas aprovadas (`status = ok`) são importadas; registros pendentes são ignorados. Produtos mantêm `source_reference` opcional para compatibilidade com cadastros manuais, e o seed preenche a referência em todos os produtos importados. O alimento canino genérico para adultos é associado aos quatro estágios adultos por porte.
 
 **Atenção:** reverter a migration inicial remove as 14 tabelas. Confira sempre a migration e o banco selecionado antes de aplicar ou reverter.
 
