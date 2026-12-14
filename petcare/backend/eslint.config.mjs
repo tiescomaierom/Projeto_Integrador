@@ -16,5 +16,10 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Migrations seguem o nome gerado pelo TypeORM (com timestamp), que varia de card para card
+    files: ['src/database/migrations/**/*.ts'],
+    rules: { 'check-file/filename-naming-convention': 'off' },
+  },
   prettier, // por último: desliga regras de estilo que conflitam com o Prettier
 );

@@ -87,3 +87,21 @@ O banco precisa existir e estar selecionado nas variáveis de conexão; as migra
 As migrations de seed carregam as 14 espécies e a clínica-modelo, além do catálogo curado a partir das planilhas dos Cards 18 e 23. Somente linhas aprovadas (`status = ok`) são importadas; registros pendentes são ignorados. Produtos mantêm `source_reference` opcional para compatibilidade com cadastros manuais, e o seed preenche a referência em todos os produtos importados. O alimento canino genérico para adultos é associado aos quatro estágios adultos por porte.
 
 **Atenção:** reverter a migration inicial remove as 14 tabelas. Confira sempre a migration e o banco selecionado antes de aplicar ou reverter.
+
+## Como rodar com Docker
+
+1. Copie `.env.example` para `.env` e preencha os valores (o `.env` nunca vai para o Git).
+2. Suba tudo: `docker compose up --build`.
+   - Site: http://localhost:3000 · API: http://localhost:8080 · Swagger: http://localhost:8080/api/docs
+3. Na primeira vez (ou quando houver migration nova), com os containers de pé, em outro terminal:
+
+```
+docker compose exec api npm run migration:run:dist
+docker compose exec api npm run create-dev:dist
+```
+
+4. No Swagger: faça login do dev em `POST /api/auth/login` (sem `clinicSlug`, com `DEV_EMAIL` e `DEV_PASSWORD`), clique em **Authorize**, crie a clínica (`POST /api/dev/clinics`) e o admin (`POST /api/dev/clinics/{id}/admins`, que devolve a senha provisória uma vez).
+5. Entre em `http://localhost:3000/<slug-da-clinica>/login`.
+
+Para a demonstração dos alertas: `POST /api/dev/alerts/run?asOf=AAAA-MM-DD` (só o dev; rodar duas vezes não duplica).
+As assinaturas enviadas ficam no volume `petcare-uploads`. Alterou o código? Rode `docker compose up --build` de novo.

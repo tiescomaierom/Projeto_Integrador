@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CareStatus } from '@/types/pet';
+import type { CareStatus } from '@/types/api';
 
 defineProps<{ status: CareStatus }>();
 
