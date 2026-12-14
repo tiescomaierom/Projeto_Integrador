@@ -16,5 +16,16 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Migrations seguem o padrão do TypeORM: <timestamp>-<nome-em-kebab-case>.ts
+    files: ['src/database/migrations/**/*.ts'],
+    rules: {
+      'check-file/filename-naming-convention': [
+        'error',
+        { 'src/database/migrations/*.ts': '+([0-9])-+([a-z0-9])*(-+([a-z0-9]))' },
+        { ignoreMiddleExtensions: true },
+      ],
+    },
+  },
   prettier, // por último: desliga regras de estilo que conflitam com o Prettier
 );
