@@ -54,3 +54,52 @@ Conforme diretrizes do projeto, ferramentas de IA (Claude Code / Claude Chat) s�
 
 * **Etapa 1 (Base do projeto):** Apoio na estruturação da documentação inicial (`README.md` e `AGENTS.md`).
 * *(Atualizar este tópico a cada etapa concluída)*
+
+---
+
+## Alterações do banco com TypeORM
+
+O modelo das tabelas fica em `backend/src/database/entities/` e cada mudança de esquema deve ser versionada em uma migration TypeORM. A configuração mantém `synchronize: false`; iniciar a API não altera o banco. O próprio banco MariaDB precisa existir; a migration inicial cria as tabelas em um banco vazio.
+
+Com o banco MariaDB já criado e as variáveis de conexão disponíveis no `.env`, use o terminal integrado do VS Code:
+
+```powershell
+cd backend
+npm.cmd run migration:show
+npm.cmd run migration:run
+```
+
+Para mudanças futuras, edite as entidades e gere uma migration para revisar antes de aplicar:
+
+```powershell
+npm.cmd run migration:generate -- src/database/migrations/nome-da-alteracao
+npm.cmd run migration:run
+```
+
+Para reverter somente a última migration:
+
+```powershell
+npm.cmd run migration:revert
+```
+
+O banco precisa existir e estar selecionado nas variáveis de conexão; as migrations criam e atualizam as tabelas, sem exigir execução manual do `schema.sql` no DBeaver. Se ele já tiver tabelas criadas manualmente e ainda não tiver histórico TypeORM, não aplique a migration inicial antes de preparar uma baseline/atualização para esse estado.
+
+**Atenção:** reverter a migration inicial remove as 14 tabelas. Confira sempre a migration e o banco selecionado antes de aplicar ou reverter.
+
+## Como rodar com Docker
+
+1. Copie `.env.example` para `.env` e preencha os valores (o `.env` nunca vai para o Git).
+2. Suba tudo: `docker compose up --build`.
+   - Site: http://localhost:3000 · API: http://localhost:8080 · Swagger: http://localhost:8080/api/docs
+3. Na primeira vez (ou quando houver migration nova), com os containers de pé, em outro terminal:
+
+```
+docker compose exec api npm run migration:run:dist
+docker compose exec api npm run create-dev:dist
+```
+
+4. No Swagger: faça login do dev em `POST /api/auth/login` (sem `clinicSlug`, com `DEV_EMAIL` e `DEV_PASSWORD`), clique em **Authorize**, crie a clínica (`POST /api/dev/clinics`) e o admin (`POST /api/dev/clinics/{id}/admins`, que devolve a senha provisória uma vez).
+5. Entre em `http://localhost:3000/<slug-da-clinica>/login`.
+
+Para a demonstração dos alertas: `POST /api/dev/alerts/run?asOf=AAAA-MM-DD` (só o dev; rodar duas vezes não duplica).
+As assinaturas enviadas ficam no volume `petcare-uploads`. Alterou o código? Rode `docker compose up --build` de novo.

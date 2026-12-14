@@ -1,0 +1,53 @@
+:root {
+  /* Brand: purple for structure, yellow for calls to action and alerts */
+  --color-purple-900: #2e1065;
+  --color-purple-700: #5b21b6;
+  --color-purple-500: #7c3aed;
+  --color-purple-100: #ede9fe;
+  --color-purple-50: #f7f5ff;
+  --color-yellow-500: #facc15;
+  --color-yellow-300: #fde047;
+  --color-yellow-100: #fef9c3;
+
+  --color-text: #1f1636;
+  --color-text-muted: #5f5876;
+  --color-surface: #ffffff;
+  --color-background: var(--color-purple-50);
+  --color-border: #ddd6f3;
+  --color-danger: #b91c1c;
+
+  --gradient-brand: linear-gradient(135deg, #2e1065 0%, #5b21b6 55%, #7c3aed 100%);
+  --gradient-cta: linear-gradient(135deg, #fde047 0%, #facc15 60%, #f59e0b 100%);
+
+  /* Care status (always shown with icon and text) */
+  --status-not-yet-eligible-bg: #f1f5f9;
+  --status-not-yet-eligible-text: #475569;
+  --status-pending-bg: #ede9fe;
+  --status-pending-text: #5b21b6;
+  --status-up-to-date-bg: #dcfce7;
+  --status-up-to-date-text: #166534;
+  --status-due-soon-bg: #fef9c3;
+  --status-due-soon-text: #854d0e;
+  --status-due-today-bg: #ffedd5;
+  --status-due-today-text: #9a3412;
+  --status-overdue-bg: #fee2e2;
+  --status-overdue-text: #991b1b;
+
+  --font-family: 'Nunito Variable', system-ui, sans-serif;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.75rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 1rem;
+  --radius-pill: 999px;
+  --shadow-card: 0 8px 24px rgb(46 16 101 / 10%);
+}

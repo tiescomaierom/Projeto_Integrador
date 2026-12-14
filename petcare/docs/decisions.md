@@ -5,7 +5,7 @@ Registro das decisões que mudam escopo, arquitetura ou regras de negócio (`AGE
 ---
 
 ## D-001 · Multi-tenant por clínica, identificada por slug na URL
-- **Data:** 2026-11-18 · **Status:** Aceita
+- **Data:** 2026-11-18 · **Status:** Aceita · Rota `/c/:clinicSlug` e Guia público substituídos por D-013
 - **Contexto:** orientação do professor para evoluir o PetCare de um sistema focado no tutor para uma arquitetura voltada a clínicas veterinárias, ainda sem cobrança nem planos.
 - **Decisão:** cada clínica tem `slug` único e é acessada em `/c/:clinicSlug` (dados públicos e Guia de Cuidados). Isolamento total por `clinic_id`: nenhuma clínica enxerga tutores, pets, registros clínicos ou catálogo de outra.
 - **Consequências:** nova tabela `clinics` (total de 13 tabelas); `clinic_id` nas tabelas de tenant; FKs compostas; toda query filtra `clinic_id`; recurso de outra clínica responde `404`; o `clinicId` vem do JWT ou do slug, nunca do cliente.
@@ -25,7 +25,7 @@ Registro das decisões que mudam escopo, arquitetura ou regras de negócio (`AGE
 - **Consequências:** cache por clínica (`catalog:{clinicId}:{resource}`); o Plano de Cuidados e a ração usam só o catálogo da clínica do pet, sem fallback.
 
 ## D-004 · E-mail único por clínica
-- **Data:** 2026-11-18 · **Status:** Aceita
+- **Data:** 2026-11-18 · **Status:** Aceita · `/dev/login` substituído por D-013; login só por e-mail substituído por D-014
 - **Contexto:** cada clínica deve controlar o login dos seus usuários.
 - **Decisão:** unicidade por `(clinic_scope, email)`, em que `clinic_scope = IFNULL(clinic_id, 0)` é uma coluna gerada, para que o `dev` (sem clínica) também tenha e-mail único. O login recebe `clinicSlug`; o `dev` entra por `/dev/login`.
 - **Alternativa descartada:** e-mail único global (mais simples, mas tira da clínica o controle do próprio login).
@@ -37,7 +37,7 @@ Registro das decisões que mudam escopo, arquitetura ou regras de negócio (`AGE
 - **Consequências:** o `dev` não tem rotas de pets, registros, pesos, consultas nem notificações.
 
 ## D-006 · Catálogo-base por clínica-modelo, clonado na criação
-- **Data:** 2026-11-18 · **Status:** Aceita
+- **Data:** 2026-11-18 · **Status:** Aceita · Criação da clínica demo pelo painel do `dev` substituída por D-013
 - **Contexto:** uma clínica nova não deve começar vazia, e o catálogo continua exclusivo.
 - **Decisão:** existe uma clínica-modelo (`is_template = true`, slug `catalogo-base`) com os itens mais comuns, todos com `source_reference`, vindos da planilha de curadoria. `POST /api/dev/clinics` com `cloneBaseCatalog` (padrão `true`) copia o catálogo em uma transação (`CatalogCloneService`). Depois do clone, a clínica é independente.
 - **Alternativas descartadas:** tabelas `base_*` separadas (duplicam o DDL) e leitura do catálogo-base em tempo de execução como fallback (quebra o isolamento).
@@ -74,12 +74,39 @@ Registro das decisões que mudam escopo, arquitetura ou regras de negócio (`AGE
 - **Decisão:** o banco do projeto (`andrenicolay_projeto`, host `mysql-andrenicolay.alwaysdata.net`) roda **MariaDB 11.4**, que aplica `CHECK` (desde a 10.2) e suporta coluna gerada `STORED` com `UNIQUE` e FKs compostas. O teste do `CHECK` foi feito no próprio banco e a constraint é aplicada. A regra "`dev` ⇒ `clinic_id` nulo; `admin`/`user` ⇒ não nulo" fica **no banco e também no service**. O modelo do plano foi revisado e aprovado pela dupla.
 - **Consequências:** o `schema.sql` (cards 20 a 24) é escrito e testado contra o MariaDB 11.4, usando só recursos compatíveis com MySQL. O Docker Compose continua sem container de banco: a API conecta no alwaysdata, com o driver `mysql2` (compatível com MariaDB). O `AGENTS.md` §2 e §3 passam a citar MariaDB 11.4.
 
+## D-013 · Escopo do MVP reduzido e novas rotas
+- **Data:** 2026-12-03 · **Status:** Aceita
+- **Contexto:** especificação funcional e UX com os wireframes do MVP (`docs/ESCOPO-MVP.md`).
+- **Decisão:** o MVP entrega as telas WF-01, WF-02, WF-05, WF-07, WF-11, WF-12, WF-13, a troca de senha obrigatória e a lista e cadastro de tutores, nas rotas do `AGENTS.md` §1. A apresentação usa uma clínica, criada a partir do catálogo-base. O `dev` opera pela API (Swagger). O wizard de pet atende só cães, com raça opcional quando não houver no catálogo, estágio de vida calculado pela idade e data de nascimento obrigatória.
+- **Substitui:** o prefixo `/c/` da D-001 e o `/dev/login` da D-004. Saem a página pública da clínica, o Guia de Cuidados público, as telas de catálogo e todas as telas do `dev`.
+- **Consequências:** isolamento por `clinic_id`, três papéis e banco multi-tenant continuam; slugs reservados passam a incluir `tutor`, `clinica`, `trocar-senha` e `assets`; sai o `GET /api/care-guide` e fica o dado público da clínica por slug.
+
+## D-014 · Dados conforme a especificação e login por e-mail ou CPF
+- **Data:** 2026-12-03 · **Status:** Aceita
+- **Decisão:** tutor com nome, **CPF** e WhatsApp obrigatórios, e-mail opcional, endereço e preferências de notificação. Login por e-mail ou CPF. CPF único por clínica, exibido mascarado e nunca logado. Clínica com logo, nome fantasia, CNPJ, slug, plantão 24h, turnos (seg–sex e sábado), duração do slot e telefone de emergência. Veterinário responsável com nome e CRMV/UF obrigatórios, especialidades e assinatura ou carimbo (PNG).
+- **CPF obrigatório:** como o e-mail é opcional, o CPF garante que todo tutor consiga entrar.
+- **Substitui:** a coleta mínima (nome e e-mail) e o login só por e-mail da D-004.
+- **Consequências:** colunas novas em `users` e `clinics`; `UNIQUE (clinic_scope, cpf)`.
+
+## D-015 · PDF do atendimento e anexo de receita
+- **Data:** 2026-12-03 · **Status:** Aceita
+- **Decisão:** ao finalizar a consulta, o veterinário descreve o que foi feito; a descrição fica no histórico do pet e o sistema gera um PDF do atendimento. A receita é anexada como PDF e fica guardada no histórico de consultas do pet, onde o tutor pode acessá-la quando precisar. O sistema continua sem calcular, sugerir ou guardar dose como dado: a receita é um documento do veterinário, armazenado e entregue sem leitura do conteúdo. Acesso só do `admin` da clínica e do tutor dono do pet (demais recebem `404`), sem URL pública. O anexo é guardado no banco (`MEDIUMBLOB`), só PDF, com limite de 2 MB, porque os dois integrantes usam o mesmo banco remoto. O PDF do atendimento é gerado sob demanda com biblioteca gratuita.
+- **Consequências:** nova tabela `visit_attachments` (total de 14 tabelas); `veterinarian_name` e `UNIQUE (id, clinic_id)` em `vet_visits`.
+
+## D-016 · Notificações enviadas aos tutores
+- **Data:** 2026-12-03 · **Status:** Aceita
+- **Decisão:** mantidos os alertas de vencimento no painel e as preferências do WF-01. Alertas e resumo da consulta com receita vão por e-mail, via **Resend**, com um e-mail criado só para o projeto. O WhatsApp é enviado **manualmente** pela clínica (botão `wa.me` com a mensagem pronta). O tutor **não edita nada** no próprio perfil (WF-01); as preferências são mantidas pelo `admin`.
+- **Consequências:** `notifications` ganha `email_sent_at` e o tipo `document_available`, para o qual `due_on` é opcional. Variáveis `RESEND_API_KEY` e `MAIL_FROM` no `.env`.
+- **Alternativas descartadas:** API oficial do WhatsApp (cobra por mensagem) e SMTP de uma conta Gmail.
+- **Resend sem domínio próprio:** escolhido para manter o custo zero. O Resend só entrega no e-mail da própria conta; a demonstração usa esse e-mail no tutor de teste.
+
 ---
 
 ## Fora do escopo (por enquanto)
 - Cobrança e planos comerciais.
 - Subdomínio por clínica.
-- Convite por e-mail e "esqueci minha senha" automático (exigem envio de e-mail).
+- Convite por e-mail e "esqueci minha senha" automático.
+- Página pública da clínica, Guia de Cuidados público, telas de catálogo e telas do `dev` (D-013).
 - Mesma conta vinculada a várias clínicas.
 - Auditoria (`audit_logs`).
 - Painel de cuidados atrasados para o `admin`.
@@ -87,4 +114,4 @@ Registro das decisões que mudam escopo, arquitetura ou regras de negócio (`AGE
 - Animais de produção e de grande porte (D-011).
 
 ## Pontos em aberto
-- Nenhum no momento (a versão do banco foi resolvida na D-012).
+- Nenhum no momento (os pontos do MVP foram resolvidos na D-015 e na D-016).
