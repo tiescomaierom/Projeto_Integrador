@@ -1,4 +1,4 @@
-import { requireDogAdultSizeStages } from '../migrations/seed-catalog-base-1796770002000';
+import { requireDogAdultSizeStages } from './catalog-base-data';
 
 describe('requireDogAdultSizeStages', () => {
   it('accepts one adult stage for each supported size', () => {
