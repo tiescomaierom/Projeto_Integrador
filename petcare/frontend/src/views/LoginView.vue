@@ -72,7 +72,13 @@ watch(() => route.params.clinicSlug, loadClinic);
   <main v-else class="login">
     <section class="login__card">
       <header class="login__header">
-        <span class="login__logo" aria-hidden="true">🐾</span>
+        <img
+          v-if="clinicState === 'ready' && clinic?.logoPath"
+          :src="clinic.logoPath"
+          class="login__logo"
+          alt=""
+        />
+        <span v-else class="login__logo" aria-hidden="true">🐾</span>
         <p class="login__eyebrow">Acesso restrito</p>
         <h1 class="login__title">
           {{ clinicState === 'ready' && clinic ? clinic.name : 'Carregando clínica…' }}
@@ -159,6 +165,7 @@ watch(() => route.params.clinicSlug, loadClinic);
   place-items: center;
   border-radius: var(--radius-pill);
   background: var(--gradient-cta);
+  object-fit: contain;
   font-size: var(--font-size-xl);
 }
 
