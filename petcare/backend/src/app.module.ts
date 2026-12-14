@@ -4,6 +4,13 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { EnvironmentVariables, validateEnv } from './config/env.validation';
+import { Clinic } from './database/entities/clinic.entity';
+import { BreedsModule } from './catalog/breeds/breeds.module';
+import { CareProductsModule } from './catalog/care-products/care-products.module';
+import { CareProtocolsModule } from './catalog/care-protocols/care-protocols.module';
+import { FoodTypesModule } from './catalog/food-types/food-types.module';
+import { LifeStagesModule } from './catalog/life-stages/life-stages.module';
+import { SpeciesModule } from './catalog/species/species.module';
 
 @Module({
   imports: [
@@ -29,6 +36,13 @@ import { EnvironmentVariables, validateEnv } from './config/env.validation';
         synchronize: false,
       }),
     }),
+    TypeOrmModule.forFeature([Clinic]),
+    SpeciesModule,
+    BreedsModule,
+    LifeStagesModule,
+    CareProductsModule,
+    CareProtocolsModule,
+    FoodTypesModule,
   ],
   controllers: [AppController],
 })
