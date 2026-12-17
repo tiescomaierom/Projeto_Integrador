@@ -6,10 +6,13 @@ import {
   Param,
   Patch,
   Put,
+  Res,
   StreamableFile,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../common/auth/auth-user';
@@ -28,8 +31,14 @@ export class ClinicsController {
   @Get('public/clinics/:slug')
   @Header('Cache-Control', 'public, max-age=300')
   @ApiOperation({ summary: 'Dados públicos da clínica (nome e logo)' })
-  findPublic(@Param('slug') slug: string) {
-    return this.clinicsService.findPublicBySlug(slug);
+  async findPublic(
+    @Param('slug') slug: string,
+    @Res({ passthrough: true }) response?: Response,
+  ) {
+    const clinic = await this.clinicsService.findPublicBySlug(slug);
+    const etag = `"${createHash('sha256').update(JSON.stringify(clinic)).digest('base64url')}"`;
+    response?.setHeader('ETag', etag);
+    return clinic;
   }
 
   @Get('clinic/profile')
