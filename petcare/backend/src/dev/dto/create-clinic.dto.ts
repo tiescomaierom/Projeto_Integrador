@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsBoolean, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class CreateClinicDto {
   @ApiProperty({ example: 'clinica-demo', description: 'kebab-case, minúsculo e imutável' })
@@ -15,4 +15,13 @@ export class CreateClinicDto {
   @MinLength(2)
   @MaxLength(120)
   name!: string;
+
+  @ApiPropertyOptional({
+    default: true,
+    description:
+      'Copia o catálogo-base para a clínica nova (padrão: sim). Depois fica independente.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  cloneBaseCatalog?: boolean;
 }
