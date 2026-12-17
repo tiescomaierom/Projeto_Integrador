@@ -11,15 +11,10 @@ import { AuthUser, requireClinicId } from '../common/auth/auth-user';
 import { isDuplicateEntry } from '../common/database/is-duplicate-entry';
 import { Clinic } from '../database/entities/clinic.entity';
 import { User } from '../database/entities/user.entity';
+import { PublicClinicDto } from './dto/public-clinic.dto';
 import { UpdateClinicProfileDto } from './dto/update-clinic-profile.dto';
 import { deleteSignatureFile, readSignatureFile, saveSignatureFile } from './signature-storage';
 import { checkSignatureFile } from './signature.rules';
-
-export interface PublicClinic {
-  slug: string;
-  name: string;
-  logoPath: string | null;
-}
 
 export interface ClinicProfile {
   clinic: Omit<Clinic, 'isTemplate' | 'isActive' | 'createdAt'>;
@@ -37,12 +32,12 @@ export class ClinicsService {
   ) {}
 
   // Só clínicas ativas e que não sejam a clínica-modelo; o resto é 404
-  async findPublicBySlug(slug: string): Promise<PublicClinic> {
+  async findPublicBySlug(slug: string): Promise<PublicClinicDto> {
     const clinic = await this.clinics.findOneBy({ slug, isActive: true, isTemplate: false });
     if (!clinic) {
       throw new NotFoundException('Clínica não encontrada.');
     }
-    return { slug: clinic.slug, name: clinic.name, logoPath: clinic.logoPath };
+    return new PublicClinicDto(clinic.slug, clinic.name, clinic.logoPath);
   }
 
   async getProfile(authUser: AuthUser): Promise<ClinicProfile> {
