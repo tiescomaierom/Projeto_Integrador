@@ -5,7 +5,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
+import { CatalogCloneService, CatalogCloneSummary } from '../clinics/catalog-clone.service';
 import { isDuplicateEntry } from '../common/database/is-duplicate-entry';
 import { createTemporaryPassword, hashPassword } from '../common/security/password';
 import { Clinic } from '../database/entities/clinic.entity';
@@ -38,6 +39,8 @@ export interface AccountWithTemporaryPassword {
 @Injectable()
 export class DevService {
   constructor(
+    private readonly dataSource: DataSource,
+    private readonly catalogClone: CatalogCloneService,
     @InjectRepository(Clinic) private readonly clinics: Repository<Clinic>,
     @InjectRepository(User) private readonly users: Repository<User>,
   ) {}
@@ -46,12 +49,22 @@ export class DevService {
     return this.clinics.find({ order: { createdAt: 'DESC' } });
   }
 
-  async createClinic(dto: CreateClinicDto): Promise<Clinic> {
+  async createClinic(
+    dto: CreateClinicDto,
+  ): Promise<Clinic & { catalog: CatalogCloneSummary | null }> {
     if (RESERVED_SLUGS.includes(dto.slug)) {
       throw new BadRequestException('Este slug é reservado pelo sistema.');
     }
     try {
-      return await this.clinics.save(this.clinics.create({ slug: dto.slug, name: dto.name }));
+      // Clínica e clone do catálogo na mesma transação: ou nasce completa, ou não nasce
+      return await this.dataSource.transaction(async (manager) => {
+        const clinic = await manager.save(
+          manager.create(Clinic, { slug: dto.slug, name: dto.name }),
+        );
+        const catalog =
+          dto.cloneBaseCatalog === false ? null : await this.catalogClone.clone(manager, clinic.id);
+        return { ...clinic, catalog };
+      });
     } catch (error) {
       if (isDuplicateEntry(error)) {
         throw new ConflictException('Já existe uma clínica com este slug.');
